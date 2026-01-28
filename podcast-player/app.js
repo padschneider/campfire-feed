@@ -15,6 +15,36 @@ const contentItems = [
   },
   {
     id: 2,
+    type: 'comment',
+    timestamp: 180, // 3:00
+    title: 'Endlich geht es los! Freue mich jede Woche darauf.',
+    attribution: 'Treuer Hörer',
+    likes: 45,
+    comments: 8,
+    people: ['Klaas'],
+  },
+  {
+    id: 3,
+    type: 'image',
+    timestamp: 360, // 6:00
+    title: 'Das heutige Getränk der Wahl',
+    image: 'https://picsum.photos/seed/drink1/400/220',
+    likes: 67,
+    comments: 15,
+    people: ['Jakob'],
+  },
+  {
+    id: 4,
+    type: 'highlight',
+    timestamp: 540, // 9:00
+    quote: '„Ich hab heute Morgen schon drei Kaffee gehabt"',
+    attribution: '— Thomas',
+    likes: 38,
+    comments: 22,
+    people: ['Thomas'],
+  },
+  {
+    id: 6,
     type: 'highlight',
     timestamp: 942, // 15:42
     quote: '„Ich war stinksauer und hab versucht, meine Wut langsam über drei Stunden abzubauen"',
@@ -24,7 +54,7 @@ const contentItems = [
     people: ['Klaas'],
   },
   {
-    id: 3,
+    id: 7,
     type: 'comment',
     timestamp: 994, // 16:34
     title: 'Schon mal zum warm werden!',
@@ -36,7 +66,7 @@ const contentItems = [
     people: ['Klaas'],
   },
   {
-    id: 4,
+    id: 8,
     type: 'image',
     timestamp: 1500, // 25:00
     title: 'Behind the scenes',
@@ -46,7 +76,7 @@ const contentItems = [
     people: ['Klaas'],
   },
   {
-    id: 5,
+    id: 9,
     type: 'highlight',
     timestamp: 2100, // 35:00
     quote: '„Manchmal muss man einfach lachen, auch wenn nichts lustig ist"',
@@ -56,7 +86,7 @@ const contentItems = [
     people: ['Klaas'],
   },
   {
-    id: 6,
+    id: 10,
     type: 'comment',
     timestamp: 2700, // 45:00
     title: 'Die beste Episode bisher!',
@@ -66,7 +96,7 @@ const contentItems = [
     people: ['Klaas'],
   },
   {
-    id: 7,
+    id: 11,
     type: 'image',
     timestamp: 3300, // 55:00
     title: 'Group photo',
@@ -76,7 +106,7 @@ const contentItems = [
     people: ['Klaas'],
   },
   {
-    id: 8,
+    id: 12,
     type: 'highlight',
     timestamp: 4000, // 1:06:40
     quote: '„Das Ende ist erst der Anfang"',
@@ -84,6 +114,67 @@ const contentItems = [
     likes: 200,
     comments: 88,
     people: ['Klaas'],
+  },
+  {
+    id: 13,
+    type: 'image',
+    timestamp: 4200, // 1:10:00
+    title: 'Die legendäre Kaffeepause',
+    image: 'https://picsum.photos/seed/coffee1/400/220',
+    likes: 156,
+    comments: 42,
+    people: ['Jakob', 'Thomas'],
+  },
+  {
+    id: 14,
+    type: 'comment',
+    timestamp: 4400, // 1:13:20
+    title: 'Diese Folge hat mich zum Weinen gebracht vor Lachen!',
+    attribution: 'Super Fan 2000',
+    likes: 312,
+    comments: 67,
+    people: ['Klaas'],
+  },
+  {
+    id: 15,
+    type: 'highlight',
+    timestamp: 4550, // 1:15:50
+    quote: '„Wenn man lange genug wartet, wird alles irgendwann lustig"',
+    attribution: '— Jakob Lundt',
+    likes: 245,
+    comments: 93,
+    people: ['Jakob'],
+  },
+  {
+    id: 16,
+    type: 'image',
+    timestamp: 4700, // 1:18:20
+    title: 'Das Setup für nächste Woche',
+    image: 'https://picsum.photos/seed/setup2/400/220',
+    likes: 178,
+    comments: 55,
+    people: ['Klaas', 'Thomas'],
+  },
+  {
+    id: 17,
+    type: 'comment',
+    timestamp: 4850, // 1:20:50
+    title: 'Bitte mehr davon! Absolute Goldfolge.',
+    attribution: 'Podcast Liebhaber',
+    verified: true,
+    likes: 421,
+    comments: 108,
+    people: ['Klaas'],
+  },
+  {
+    id: 18,
+    type: 'highlight',
+    timestamp: 4950, // 1:22:30
+    quote: '„Bis nächste Woche, ihr Lieben!"',
+    attribution: '— Das ganze Team',
+    likes: 534,
+    comments: 156,
+    people: ['Klaas', 'Jakob', 'Thomas'],
   },
 ];
 
@@ -98,6 +189,7 @@ let controlsHideTimeout = null;
 let playbackInterval = null;
 let scrollTimeout = null;
 let currentLayout = 'vertical';
+let playbackSpeed = 1;
 
 // ============ DOM Elements ============
 const playerContainer = document.querySelector('.player-container');
@@ -111,6 +203,7 @@ const progressBar = document.querySelector('.progress-bar');
 const timelineIcons = document.querySelector('.timeline-icons');
 const currentTimeEl = document.querySelector('.current-time');
 const toggleBtns = document.querySelectorAll('.toggle-btn');
+const speedOptionBtns = document.querySelectorAll('.speed-option');
 
 // ============ Initialize ============
 function init() {
@@ -284,6 +377,12 @@ function play() {
   setTimeout(enterFeedMode, 400);
 
   // Start playback simulation
+  startPlaybackInterval();
+}
+
+function startPlaybackInterval() {
+  if (playbackInterval) clearInterval(playbackInterval);
+  const intervalMs = 1000 / playbackSpeed;
   playbackInterval = setInterval(() => {
     currentTime += 1;
     if (currentTime >= TOTAL_DURATION) {
@@ -292,7 +391,7 @@ function play() {
       return;
     }
     updatePlaybackUI();
-  }, 1000);
+  }, intervalMs);
 }
 
 function pause() {
@@ -440,6 +539,28 @@ function setupEventListeners() {
       }
     });
   });
+
+  // Speed control buttons
+  speedOptionBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const speed = parseInt(btn.dataset.speed);
+      setPlaybackSpeed(speed);
+    });
+  });
+}
+
+function setPlaybackSpeed(speed) {
+  playbackSpeed = speed;
+
+  // Update button states
+  speedOptionBtns.forEach(btn => {
+    btn.classList.toggle('active', parseInt(btn.dataset.speed) === speed);
+  });
+
+  // Restart interval if playing
+  if (isPlaying) {
+    startPlaybackInterval();
+  }
 }
 
 function setFeedLayout(layout) {
@@ -457,8 +578,9 @@ function setFeedLayout(layout) {
     contentFeed.classList.remove('horizontal');
   }
 
-  // Reset scroll position and update fades
+  // Reset scroll position and restore initial state
   contentFeed.scrollTo(0, 0);
+  exitFeedMode();
   updateFeedFades();
 }
 
@@ -483,8 +605,8 @@ function handleManualScroll() {
   const scrollPos = currentLayout === 'horizontal' ? contentFeed.scrollLeft : contentFeed.scrollTop;
   if (scrollPos > 20) {
     enterFeedMode();
-  } else if (scrollPos <= 5 && !isPlaying) {
-    // Exit feed mode when scrolled back to start and not playing
+  } else if (scrollPos <= 5) {
+    // Exit feed mode when scrolled back to start (show large header)
     exitFeedMode();
   }
 

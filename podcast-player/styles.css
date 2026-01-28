@@ -258,6 +258,52 @@ body {
   height: 18px;
 }
 
+/* Playback Speed Control (outside phone) */
+.speed-control {
+  position: fixed;
+  top: 60px;
+  right: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 1000;
+}
+
+.speed-label {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.speed-buttons {
+  display: flex;
+  gap: 4px;
+}
+
+.speed-option {
+  min-width: 36px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border: none;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.speed-option:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.speed-option.active {
+  background: rgba(255, 45, 146, 0.2);
+  color: #ff2d92;
+}
+
 /* Horizontal Feed Layout - Stacked columns */
 .content-feed.horizontal {
   display: flex;
