@@ -481,32 +481,8 @@ function autoScrollFeed() {
 }
 
 function updateTimelineIcons() {
-  const icons = document.querySelectorAll('.timeline-icon');
   const progressPercent = currentTime / TOTAL_DURATION;
-
-  icons.forEach(icon => {
-    const timestamp = parseInt(icon.dataset.timestamp);
-    const iconPercent = timestamp / TOTAL_DURATION;
-    const distance = Math.abs(progressPercent - iconPercent);
-
-    // Dock-style magnification
-    const maxScale = 2.0;
-    const minScale = 0.8;
-    const magnifyRange = 0.06;
-
-    let scale;
-    if (distance < magnifyRange) {
-      const factor = 1 - (distance / magnifyRange);
-      scale = minScale + (maxScale - minScale) * Math.pow(factor, 2);
-    } else {
-      scale = minScale;
-    }
-
-    const opacity = distance < magnifyRange ? 0.5 + (0.5 * (1 - distance / magnifyRange)) : 0.35;
-
-    icon.style.transform = `scale(${scale})`;
-    icon.style.opacity = opacity;
-  });
+  applyDockMagnification(progressPercent);
 }
 
 // ============ Event Listeners ============
@@ -687,66 +663,57 @@ function updateFeedFades() {
 }
 
 function updateTimelineIconsFromScroll() {
-  const cards = document.querySelectorAll('.content-card');
-  const feedRect = contentFeed.getBoundingClientRect();
-
-  let closestCard = null;
-  let closestDistance = Infinity;
+  // Calculate continuous scroll progress (0 to 1) based on scroll position
+  let scrollProgress;
 
   if (currentLayout === 'horizontal') {
-    // Horizontal layout - find card closest to left edge
-    const feedLeft = feedRect.left;
-
-    cards.forEach(card => {
-      const cardRect = card.getBoundingClientRect();
-      const cardLeft = cardRect.left;
-      const distance = Math.abs(cardLeft - feedLeft);
-
-      if (distance < closestDistance) {
-        closestDistance = distance;
-        closestCard = card;
-      }
-    });
+    const maxScroll = contentFeed.scrollWidth - contentFeed.clientWidth;
+    scrollProgress = maxScroll > 0 ? contentFeed.scrollLeft / maxScroll : 0;
   } else {
-    // Vertical layout - find card closest to vertical center
-    const feedCenter = feedRect.top + feedRect.height / 2;
-
-    cards.forEach(card => {
-      const cardRect = card.getBoundingClientRect();
-      const cardCenter = cardRect.top + cardRect.height / 2;
-      const distance = Math.abs(feedCenter - cardCenter);
-
-      if (distance < closestDistance) {
-        closestDistance = distance;
-        closestCard = card;
-      }
-    });
+    const maxScroll = contentFeed.scrollHeight - contentFeed.clientHeight;
+    scrollProgress = maxScroll > 0 ? contentFeed.scrollTop / maxScroll : 0;
   }
 
-  if (closestCard) {
-    const scrollTimestamp = parseInt(closestCard.dataset.timestamp);
-    const scrollProgress = scrollTimestamp / TOTAL_DURATION;
+  applyDockMagnification(scrollProgress);
+}
 
-    const icons = document.querySelectorAll('.timeline-icon');
-    icons.forEach(icon => {
-      const timestamp = parseInt(icon.dataset.timestamp);
-      const iconPercent = timestamp / TOTAL_DURATION;
-      const distance = Math.abs(scrollProgress - iconPercent);
+function applyDockMagnification(focusProgress) {
+  const icons = document.querySelectorAll('.timeline-icon');
+  const iconPositions = [];
 
-      const maxScale = 2.0;
-      const minScale = 0.8;
-      const magnifyRange = 0.06;
+  // Collect icon positions (as percentage of timeline)
+  icons.forEach(icon => {
+    const timestamp = parseInt(icon.dataset.timestamp);
+    iconPositions.push(timestamp / TOTAL_DURATION);
+  });
 
-      let scale = distance < magnifyRange
-        ? minScale + (maxScale - minScale) * Math.pow(1 - distance / magnifyRange, 2)
-        : minScale;
+  // macOS Dock-style magnification parameters
+  const maxScale = 2.2;
+  const minScale = 0.8;
+  const magnifyRadius = 0.08; // How far the magnification effect reaches (8% of timeline)
 
-      const opacity = distance < magnifyRange ? 0.5 + (0.5 * (1 - distance / magnifyRange)) : 0.35;
+  icons.forEach((icon, index) => {
+    const iconPos = iconPositions[index];
+    const distance = Math.abs(focusProgress - iconPos);
 
-      icon.style.transform = `scale(${scale})`;
-      icon.style.opacity = opacity;
-    });
-  }
+    let scale, opacity;
+
+    if (distance < magnifyRadius) {
+      // Gaussian-like falloff for smooth dock effect
+      // Using cosine for smooth curve: cos(0) = 1, cos(π/2) = 0
+      const normalizedDistance = distance / magnifyRadius;
+      const magnifyFactor = Math.cos(normalizedDistance * Math.PI / 2);
+
+      scale = minScale + (maxScale - minScale) * magnifyFactor;
+      opacity = 0.4 + (0.6 * magnifyFactor);
+    } else {
+      scale = minScale;
+      opacity = 0.35;
+    }
+
+    icon.style.transform = `scale(${scale})`;
+    icon.style.opacity = opacity;
+  });
 }
 
 function handleFeedTap(e) {
