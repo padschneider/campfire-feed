@@ -427,6 +427,11 @@ body {
   opacity: 0.4;
 }
 
+/* During manual scroll, all cards have full opacity */
+.content-feed.manual-scroll .content-card.past {
+  opacity: 1;
+}
+
 .card-header {
   display: flex;
   justify-content: space-between;

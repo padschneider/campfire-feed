@@ -584,6 +584,7 @@ function handleManualScroll() {
   }
 
   isManualScrolling = true;
+  contentFeed.classList.add('manual-scroll');
 
   // Enter feed mode when scrolling (compact header, hide controls)
   const scrollPos = currentLayout === 'horizontal' ? contentFeed.scrollLeft : contentFeed.scrollTop;
@@ -597,6 +598,7 @@ function handleManualScroll() {
   if (scrollTimeout) clearTimeout(scrollTimeout);
   scrollTimeout = setTimeout(() => {
     isManualScrolling = false;
+    contentFeed.classList.remove('manual-scroll');
   }, 3000);
 }
 
