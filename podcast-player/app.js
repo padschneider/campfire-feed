@@ -679,12 +679,22 @@ function updateTimelineIconsFromScroll() {
 
 function applyDockMagnification(focusProgress) {
   const icons = document.querySelectorAll('.timeline-icon');
-  const iconPositions = [];
+  const iconData = [];
 
-  // Collect icon positions (as percentage of timeline)
-  icons.forEach(icon => {
+  // Collect icon positions and find closest icon
+  let closestIndex = 0;
+  let closestDistance = Infinity;
+
+  icons.forEach((icon, index) => {
     const timestamp = parseInt(icon.dataset.timestamp);
-    iconPositions.push(timestamp / TOTAL_DURATION);
+    const pos = timestamp / TOTAL_DURATION;
+    const distance = Math.abs(focusProgress - pos);
+    iconData.push({ pos, distance });
+
+    if (distance < closestDistance) {
+      closestDistance = distance;
+      closestIndex = index;
+    }
   });
 
   // macOS Dock-style magnification parameters
@@ -693,19 +703,19 @@ function applyDockMagnification(focusProgress) {
   const magnifyRadius = 0.08; // How far the magnification effect reaches (8% of timeline)
 
   icons.forEach((icon, index) => {
-    const iconPos = iconPositions[index];
-    const distance = Math.abs(focusProgress - iconPos);
+    const { distance } = iconData[index];
+    const isClosest = index === closestIndex;
 
     let scale, opacity;
 
     if (distance < magnifyRadius) {
       // Gaussian-like falloff for smooth dock effect
-      // Using cosine for smooth curve: cos(0) = 1, cos(π/2) = 0
       const normalizedDistance = distance / magnifyRadius;
       const magnifyFactor = Math.cos(normalizedDistance * Math.PI / 2);
 
       scale = minScale + (maxScale - minScale) * magnifyFactor;
-      opacity = 0.4 + (0.6 * magnifyFactor);
+      // Closest icon gets full white, others fade based on distance
+      opacity = isClosest ? 1 : 0.4 + (0.5 * magnifyFactor);
     } else {
       scale = minScale;
       opacity = 0.35;
