@@ -116,6 +116,7 @@ function init() {
   renderTimelineIcons();
   setupEventListeners();
   updateContentCards(); // Set initial active state
+  updateFeedFades(); // Set initial fade state
 }
 
 // ============ Render Functions ============
@@ -454,12 +455,34 @@ function handleManualScroll() {
     exitFeedMode();
   }
 
+  updateFeedFades();
   updateTimelineIconsFromScroll();
 
   if (scrollTimeout) clearTimeout(scrollTimeout);
   scrollTimeout = setTimeout(() => {
     isManualScrolling = false;
   }, 3000);
+}
+
+function updateFeedFades() {
+  const scrollTop = contentFeed.scrollTop;
+  const scrollHeight = contentFeed.scrollHeight;
+  const clientHeight = contentFeed.clientHeight;
+  const scrollBottom = scrollHeight - scrollTop - clientHeight;
+
+  // Show top fade only when scrolled down
+  if (scrollTop > 10) {
+    contentFeed.classList.add('fade-top');
+  } else {
+    contentFeed.classList.remove('fade-top');
+  }
+
+  // Hide bottom fade when scrolled to bottom
+  if (scrollBottom < 10) {
+    contentFeed.classList.add('no-fade-bottom');
+  } else {
+    contentFeed.classList.remove('no-fade-bottom');
+  }
 }
 
 function updateTimelineIconsFromScroll() {
