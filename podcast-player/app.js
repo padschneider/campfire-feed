@@ -651,18 +651,42 @@ function updateFeedFades() {
 }
 
 function updateTimelineIconsFromScroll() {
-  // Calculate continuous scroll progress (0 to 1) based on scroll position
-  let scrollProgress;
+  // Find which card is currently centered in the feed
+  const cards = document.querySelectorAll('.content-card');
+  const feedRect = contentFeed.getBoundingClientRect();
+
+  let centeredCard = null;
+  let closestDistance = Infinity;
 
   if (currentLayout === 'horizontal') {
-    const maxScroll = contentFeed.scrollWidth - contentFeed.clientWidth;
-    scrollProgress = maxScroll > 0 ? contentFeed.scrollLeft / maxScroll : 0;
+    const feedCenter = feedRect.left + feedRect.width / 2;
+    cards.forEach(card => {
+      const cardRect = card.getBoundingClientRect();
+      const cardCenter = cardRect.left + cardRect.width / 2;
+      const distance = Math.abs(feedCenter - cardCenter);
+      if (distance < closestDistance) {
+        closestDistance = distance;
+        centeredCard = card;
+      }
+    });
   } else {
-    const maxScroll = contentFeed.scrollHeight - contentFeed.clientHeight;
-    scrollProgress = maxScroll > 0 ? contentFeed.scrollTop / maxScroll : 0;
+    const feedCenter = feedRect.top + feedRect.height / 2;
+    cards.forEach(card => {
+      const cardRect = card.getBoundingClientRect();
+      const cardCenter = cardRect.top + cardRect.height / 2;
+      const distance = Math.abs(feedCenter - cardCenter);
+      if (distance < closestDistance) {
+        closestDistance = distance;
+        centeredCard = card;
+      }
+    });
   }
 
-  applyDockMagnification(scrollProgress);
+  if (centeredCard) {
+    const centeredTimestamp = parseInt(centeredCard.dataset.timestamp);
+    const focusProgress = centeredTimestamp / TOTAL_DURATION;
+    applyDockMagnification(focusProgress);
+  }
 }
 
 function applyDockMagnification(focusProgress) {
