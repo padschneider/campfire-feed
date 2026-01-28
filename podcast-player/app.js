@@ -346,9 +346,9 @@ function enterFeedMode() {
 
   isInFeedMode = true;
 
-  // Update timeline icons
+  // Update timeline icons based on current scroll position
   setTimeout(() => {
-    updateTimelineIcons();
+    updateTimelineIconsFromScroll();
   }, 100);
 }
 
@@ -427,10 +427,7 @@ function updatePlaybackUI() {
   // Update time display
   currentTimeEl.textContent = formatTime(currentTime);
 
-  // Update timeline icon magnification first (smoothest visual)
-  updateTimelineIcons();
-
-  // Update content cards and scroll together
+  // Update content cards
   updateContentCards();
 
   // Auto-scroll feed immediately after highlighting (if not manually scrolling)
@@ -478,11 +475,6 @@ function autoScrollFeed() {
       }, 500);
     }
   }
-}
-
-function updateTimelineIcons() {
-  const progressPercent = currentTime / TOTAL_DURATION;
-  applyDockMagnification(progressPercent);
 }
 
 // ============ Event Listeners ============
@@ -582,9 +574,12 @@ function handleProgressClick(e) {
 }
 
 function handleManualScroll() {
-  // Skip if this scroll was triggered by auto-scroll during playback
+  // Always update timeline icons based on scroll position
+  updateTimelineIconsFromScroll();
+  updateFeedFades();
+
+  // Skip manual scroll tracking if this was triggered by auto-scroll
   if (isAutoScrolling) {
-    updateFeedFades();
     return;
   }
 
@@ -597,13 +592,6 @@ function handleManualScroll() {
   } else if (scrollPos <= 5) {
     // Exit feed mode when scrolled back to start (show large header)
     exitFeedMode();
-  }
-
-  updateFeedFades();
-
-  // Only update timeline icons from scroll when not playing
-  if (!isPlaying) {
-    updateTimelineIconsFromScroll();
   }
 
   if (scrollTimeout) clearTimeout(scrollTimeout);
