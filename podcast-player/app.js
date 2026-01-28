@@ -1,0 +1,558 @@
+// Podcast Player Prototype
+// Interactive feed with timeline sync
+
+// ============ Sample Content Data ============
+const contentItems = [
+  {
+    id: 1,
+    type: 'highlight',
+    timestamp: 0,
+    title: 'Alle sind am Start!',
+    image: 'https://picsum.photos/seed/studio1/400/220',
+    likes: 20,
+    comments: 20,
+    people: ['Klaas'],
+  },
+  {
+    id: 2,
+    type: 'highlight',
+    timestamp: 942, // 15:42
+    quote: '„Ich war stinksauer und hab versucht, meine Wut langsam über drei Stunden abzubauen"',
+    attribution: '— Jakob Lundt',
+    likes: 20,
+    comments: 20,
+    people: ['Klaas'],
+  },
+  {
+    id: 3,
+    type: 'comment',
+    timestamp: 994, // 16:34
+    title: 'Schon mal zum warm werden!',
+    attribution: 'Klaas Heufer-Umlauf',
+    role: 'Host',
+    verified: true,
+    likes: 20,
+    comments: 20,
+    people: ['Klaas'],
+  },
+  {
+    id: 4,
+    type: 'image',
+    timestamp: 1500, // 25:00
+    title: 'Behind the scenes',
+    image: 'https://picsum.photos/seed/studio2/400/220',
+    likes: 52,
+    comments: 28,
+    people: ['Klaas'],
+  },
+  {
+    id: 5,
+    type: 'highlight',
+    timestamp: 2100, // 35:00
+    quote: '„Manchmal muss man einfach lachen, auch wenn nichts lustig ist"',
+    attribution: '— Thomas',
+    likes: 67,
+    comments: 41,
+    people: ['Klaas'],
+  },
+  {
+    id: 6,
+    type: 'comment',
+    timestamp: 2700, // 45:00
+    title: 'Die beste Episode bisher!',
+    attribution: 'Fan Comment',
+    likes: 89,
+    comments: 12,
+    people: ['Klaas'],
+  },
+  {
+    id: 7,
+    type: 'image',
+    timestamp: 3300, // 55:00
+    title: 'Group photo',
+    image: 'https://picsum.photos/seed/studio3/400/220',
+    likes: 120,
+    comments: 35,
+    people: ['Klaas'],
+  },
+  {
+    id: 8,
+    type: 'highlight',
+    timestamp: 4000, // 1:06:40
+    quote: '„Das Ende ist erst der Anfang"',
+    attribution: '— Klaas',
+    likes: 200,
+    comments: 88,
+    people: ['Klaas'],
+  },
+];
+
+// ============ State ============
+const TOTAL_DURATION = 4989; // 1:23:09 in seconds
+let currentTime = 0;
+let isPlaying = false;
+let isInFeedMode = false;
+let isManualScrolling = false;
+let controlsVisible = false;
+let controlsHideTimeout = null;
+let playbackInterval = null;
+let scrollTimeout = null;
+
+// ============ DOM Elements ============
+const playerContainer = document.querySelector('.player-container');
+const headerSection = document.querySelector('.header-section');
+const contentFeed = document.querySelector('.content-feed');
+const playPauseBtn = document.querySelector('.play-pause');
+const playIcon = document.querySelector('.play-icon');
+const pauseIcon = document.querySelector('.pause-icon');
+const progressFill = document.querySelector('.progress-fill');
+const progressBar = document.querySelector('.progress-bar');
+const timelineIcons = document.querySelector('.timeline-icons');
+const currentTimeEl = document.querySelector('.current-time');
+
+// ============ Initialize ============
+function init() {
+  renderContentFeed();
+  renderTimelineIcons();
+  setupEventListeners();
+  updateContentCards(); // Set initial active state
+}
+
+// ============ Render Functions ============
+function renderContentFeed() {
+  contentFeed.innerHTML = contentItems.map(item => createContentCard(item)).join('');
+}
+
+function createContentCard(item) {
+  const timeStr = formatTime(item.timestamp);
+  const typeIcon = getTypeIcon(item.type);
+  const typeLabel = item.type === 'highlight' ? 'Highlight' : item.type === 'image' ? 'Image' : 'Comment';
+
+  let content = '';
+
+  if (item.type === 'comment') {
+    // Comment style with avatar
+    content = `
+      <div class="card-attribution-block">
+        <img src="https://picsum.photos/seed/klaas/80/80" class="attribution-avatar">
+        <div>
+          <span class="attribution-name">${item.attribution} ${item.verified ? '<span class="verified-badge">✓</span>' : ''}</span>
+          ${item.role ? `<span class="attribution-role">${item.role}</span>` : ''}
+        </div>
+      </div>
+      ${item.title ? `<p class="card-title" style="margin-bottom: 12px;">${item.title}</p>` : ''}
+    `;
+  } else {
+    if (item.title) {
+      content += `<h3 class="card-title">${item.title}</h3>`;
+    }
+    if (item.image) {
+      content += `<img src="${item.image}" alt="${item.title || 'Image'}" class="card-image">`;
+    }
+    if (item.quote) {
+      content += `<p class="card-quote">${item.quote}</p>`;
+    }
+    if (item.attribution && item.type !== 'comment') {
+      content += `<p class="card-attribution">${item.attribution}</p>`;
+    }
+  }
+
+  return `
+    <div class="content-card" data-id="${item.id}" data-timestamp="${item.timestamp}">
+      <div class="card-header">
+        <div class="card-type">
+          ${typeIcon}
+          <span>${typeLabel}</span>
+        </div>
+        <div class="card-timestamp" onclick="seekTo(${item.timestamp})">
+          <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          <span>${timeStr}</span>
+        </div>
+      </div>
+      ${content}
+      <div class="card-footer">
+        <div class="card-stats">
+          <div class="stat">
+            <svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+            <span>${item.likes}</span>
+          </div>
+          <div class="stat">
+            <svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+            <span>${item.comments}</span>
+          </div>
+        </div>
+        <div class="card-people">
+          <div class="avatars">
+            <img src="https://picsum.photos/seed/klaas/48/48" alt="Avatar">
+            <img src="https://picsum.photos/seed/jakob/48/48" alt="Avatar">
+          </div>
+          <span class="people-names">Klaas <span style="color: #1da1f2">✓</span> und Weitere</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function getTypeIcon(type) {
+  switch (type) {
+    case 'highlight':
+      return '<svg viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>';
+    case 'image':
+      return '<svg viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>';
+    case 'comment':
+      return '<svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>';
+    default:
+      return '';
+  }
+}
+
+function renderTimelineIcons() {
+  timelineIcons.innerHTML = contentItems.map(item => {
+    const position = (item.timestamp / TOTAL_DURATION) * 100;
+    const icon = getTimelineIcon(item.type);
+    const iconClass = `${item.type}-icon`;
+
+    return `
+      <div class="timeline-icon ${iconClass}"
+           data-timestamp="${item.timestamp}"
+           data-id="${item.id}"
+           style="left: ${position}%;"
+           onclick="seekTo(${item.timestamp})">
+        ${icon}
+      </div>
+    `;
+  }).join('');
+}
+
+function getTimelineIcon(type) {
+  switch (type) {
+    case 'highlight':
+      return '<svg viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>';
+    case 'image':
+      return '<svg viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>';
+    case 'comment':
+      return '<svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>';
+    default:
+      return '';
+  }
+}
+
+// ============ State Transitions ============
+function enterFeedMode() {
+  if (isInFeedMode) return;
+
+  // Animate header to compact
+  headerSection.classList.add('compact');
+
+  // Show feed mode UI
+  playerContainer.classList.add('feed-mode');
+
+  isInFeedMode = true;
+
+  // Update timeline icons
+  setTimeout(() => {
+    updateTimelineIcons();
+  }, 100);
+}
+
+function exitFeedMode() {
+  if (!isInFeedMode) return;
+
+  headerSection.classList.remove('compact');
+  playerContainer.classList.remove('feed-mode');
+  isInFeedMode = false;
+}
+
+// ============ Playback Control ============
+function togglePlayPause() {
+  if (isPlaying) {
+    pause();
+  } else {
+    play();
+  }
+}
+
+function play() {
+  isPlaying = true;
+  playIcon.classList.add('hidden');
+  pauseIcon.classList.remove('hidden');
+
+  // Enter feed mode after short delay
+  setTimeout(enterFeedMode, 400);
+
+  // Start playback simulation
+  playbackInterval = setInterval(() => {
+    currentTime += 1;
+    if (currentTime >= TOTAL_DURATION) {
+      currentTime = 0;
+      pause();
+      return;
+    }
+    updatePlaybackUI();
+  }, 1000);
+}
+
+function pause() {
+  isPlaying = false;
+  playIcon.classList.remove('hidden');
+  pauseIcon.classList.add('hidden');
+
+  if (playbackInterval) {
+    clearInterval(playbackInterval);
+    playbackInterval = null;
+  }
+}
+
+function seekTo(timestamp) {
+  currentTime = timestamp;
+  updatePlaybackUI();
+
+  // Scroll to the relevant card
+  const card = document.querySelector(`.content-card[data-timestamp="${timestamp}"]`);
+  if (card) {
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
+
+// ============ UI Updates ============
+function updatePlaybackUI() {
+  const progress = (currentTime / TOTAL_DURATION) * 100;
+
+  // Update progress bar
+  progressFill.style.width = `${progress}%`;
+
+  // Update time display
+  currentTimeEl.textContent = formatTime(currentTime);
+
+  // Update content cards
+  updateContentCards();
+
+  // Update timeline icon magnification
+  updateTimelineIcons();
+
+  // Auto-scroll feed (if not manually scrolling)
+  if (!isManualScrolling && isInFeedMode) {
+    autoScrollFeed();
+  }
+}
+
+function updateContentCards() {
+  const cards = document.querySelectorAll('.content-card');
+
+  cards.forEach(card => {
+    const timestamp = parseInt(card.dataset.timestamp);
+    const nextCard = card.nextElementSibling;
+    const nextTimestamp = nextCard ? parseInt(nextCard.dataset.timestamp) : TOTAL_DURATION;
+
+    card.classList.remove('active', 'past');
+
+    if (currentTime >= timestamp && currentTime < nextTimestamp) {
+      card.classList.add('active');
+    } else if (currentTime >= nextTimestamp) {
+      card.classList.add('past');
+    }
+  });
+}
+
+function autoScrollFeed() {
+  const activeCard = document.querySelector('.content-card.active');
+  if (activeCard) {
+    const feedRect = contentFeed.getBoundingClientRect();
+    const cardRect = activeCard.getBoundingClientRect();
+
+    // Check if card is not centered
+    const cardCenter = cardRect.top + cardRect.height / 2;
+    const feedCenter = feedRect.top + feedRect.height / 2;
+    const offset = Math.abs(cardCenter - feedCenter);
+
+    if (offset > 100) {
+      activeCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+}
+
+function updateTimelineIcons() {
+  const icons = document.querySelectorAll('.timeline-icon');
+  const progressPercent = currentTime / TOTAL_DURATION;
+
+  icons.forEach(icon => {
+    const timestamp = parseInt(icon.dataset.timestamp);
+    const iconPercent = timestamp / TOTAL_DURATION;
+    const distance = Math.abs(progressPercent - iconPercent);
+
+    // Dock-style magnification
+    const maxScale = 2.0;
+    const minScale = 0.8;
+    const magnifyRange = 0.06;
+
+    let scale;
+    if (distance < magnifyRange) {
+      const factor = 1 - (distance / magnifyRange);
+      scale = minScale + (maxScale - minScale) * Math.pow(factor, 2);
+    } else {
+      scale = minScale;
+    }
+
+    const opacity = distance < magnifyRange ? 0.5 + (0.5 * (1 - distance / magnifyRange)) : 0.35;
+
+    icon.style.transform = `scale(${scale})`;
+    icon.style.opacity = opacity;
+  });
+}
+
+// ============ Event Listeners ============
+function setupEventListeners() {
+  // Play/Pause
+  playPauseBtn.addEventListener('click', togglePlayPause);
+
+  // Progress bar seek
+  progressBar.addEventListener('click', handleProgressClick);
+
+  // Manual scroll detection
+  contentFeed.addEventListener('scroll', handleManualScroll);
+
+  // Tap to show controls
+  contentFeed.addEventListener('click', handleFeedTap);
+
+  // Skip buttons
+  document.querySelector('.skip-back')?.addEventListener('click', () => {
+    seekTo(Math.max(0, currentTime - 15));
+    resetControlsHideTimer();
+  });
+
+  document.querySelector('.skip-forward')?.addEventListener('click', () => {
+    seekTo(Math.min(TOTAL_DURATION, currentTime + 15));
+    resetControlsHideTimer();
+  });
+
+  // Reset hide timer on any control interaction
+  document.querySelector('.controls')?.addEventListener('click', resetControlsHideTimer);
+}
+
+function resetControlsHideTimer() {
+  if (controlsVisible && controlsHideTimeout) {
+    clearTimeout(controlsHideTimeout);
+    controlsHideTimeout = setTimeout(hideControls, 4000);
+  }
+}
+
+function handleProgressClick(e) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  const clickX = e.clientX - rect.left;
+  const percent = clickX / rect.width;
+  seekTo(Math.floor(percent * TOTAL_DURATION));
+}
+
+function handleManualScroll() {
+  isManualScrolling = true;
+
+  // Enter feed mode when scrolling (compact header, hide controls)
+  if (contentFeed.scrollTop > 20) {
+    enterFeedMode();
+  } else if (contentFeed.scrollTop <= 5 && !isPlaying) {
+    // Exit feed mode when scrolled back to top and not playing
+    exitFeedMode();
+  }
+
+  updateTimelineIconsFromScroll();
+
+  if (scrollTimeout) clearTimeout(scrollTimeout);
+  scrollTimeout = setTimeout(() => {
+    isManualScrolling = false;
+  }, 3000);
+}
+
+function updateTimelineIconsFromScroll() {
+  const cards = document.querySelectorAll('.content-card');
+  const feedRect = contentFeed.getBoundingClientRect();
+  const feedCenter = feedRect.top + feedRect.height / 2;
+
+  let closestCard = null;
+  let closestDistance = Infinity;
+
+  cards.forEach(card => {
+    const cardRect = card.getBoundingClientRect();
+    const cardCenter = cardRect.top + cardRect.height / 2;
+    const distance = Math.abs(feedCenter - cardCenter);
+
+    if (distance < closestDistance) {
+      closestDistance = distance;
+      closestCard = card;
+    }
+  });
+
+  if (closestCard) {
+    const scrollTimestamp = parseInt(closestCard.dataset.timestamp);
+    const scrollProgress = scrollTimestamp / TOTAL_DURATION;
+
+    const icons = document.querySelectorAll('.timeline-icon');
+    icons.forEach(icon => {
+      const timestamp = parseInt(icon.dataset.timestamp);
+      const iconPercent = timestamp / TOTAL_DURATION;
+      const distance = Math.abs(scrollProgress - iconPercent);
+
+      const maxScale = 2.0;
+      const minScale = 0.8;
+      const magnifyRange = 0.06;
+
+      let scale = distance < magnifyRange
+        ? minScale + (maxScale - minScale) * Math.pow(1 - distance / magnifyRange, 2)
+        : minScale;
+
+      const opacity = distance < magnifyRange ? 0.5 + (0.5 * (1 - distance / magnifyRange)) : 0.35;
+
+      icon.style.transform = `scale(${scale})`;
+      icon.style.opacity = opacity;
+    });
+  }
+}
+
+function handleFeedTap(e) {
+  if (!isInFeedMode) return;
+  if (e.target.closest('.card-timestamp')) return;
+  if (e.target.closest('.controls')) return; // Don't toggle when clicking controls
+
+  toggleControlsVisibility();
+}
+
+function toggleControlsVisibility() {
+  if (controlsVisible) {
+    hideControls();
+  } else {
+    showControls();
+  }
+}
+
+function showControls() {
+  if (controlsVisible) return;
+
+  playerContainer.classList.add('controls-visible');
+  controlsVisible = true;
+
+  // Reset hide timeout
+  if (controlsHideTimeout) clearTimeout(controlsHideTimeout);
+  controlsHideTimeout = setTimeout(hideControls, 4000);
+}
+
+function hideControls() {
+  playerContainer.classList.remove('controls-visible');
+  controlsVisible = false;
+  if (controlsHideTimeout) clearTimeout(controlsHideTimeout);
+}
+
+// ============ Utilities ============
+function formatTime(seconds) {
+  const hrs = Math.floor(seconds / 3600);
+  const mins = Math.floor((seconds % 3600) / 60);
+  const secs = Math.floor(seconds % 60);
+
+  if (hrs > 0) {
+    return `${hrs}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  }
+  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+}
+
+window.seekTo = seekTo;
+document.addEventListener('DOMContentLoaded', init);
+
+console.log('Podcast Player Prototype loaded');
