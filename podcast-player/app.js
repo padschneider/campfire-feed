@@ -97,6 +97,7 @@ let controlsVisible = false;
 let controlsHideTimeout = null;
 let playbackInterval = null;
 let scrollTimeout = null;
+let currentLayout = 'vertical';
 
 // ============ DOM Elements ============
 const playerContainer = document.querySelector('.player-container');
@@ -109,6 +110,7 @@ const progressFill = document.querySelector('.progress-fill');
 const progressBar = document.querySelector('.progress-bar');
 const timelineIcons = document.querySelector('.timeline-icons');
 const currentTimeEl = document.querySelector('.current-time');
+const toggleBtns = document.querySelectorAll('.toggle-btn');
 
 // ============ Initialize ============
 function init() {
@@ -428,6 +430,36 @@ function setupEventListeners() {
 
   // Reset hide timer on any control interaction
   document.querySelector('.controls')?.addEventListener('click', resetControlsHideTimer);
+
+  // Layout toggle buttons
+  toggleBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const layout = btn.dataset.layout;
+      if (layout !== currentLayout) {
+        setFeedLayout(layout);
+      }
+    });
+  });
+}
+
+function setFeedLayout(layout) {
+  currentLayout = layout;
+
+  // Update toggle button states
+  toggleBtns.forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.layout === layout);
+  });
+
+  // Update feed class
+  if (layout === 'horizontal') {
+    contentFeed.classList.add('horizontal');
+  } else {
+    contentFeed.classList.remove('horizontal');
+  }
+
+  // Reset scroll position and update fades
+  contentFeed.scrollTo(0, 0);
+  updateFeedFades();
 }
 
 function resetControlsHideTimer() {
@@ -448,10 +480,11 @@ function handleManualScroll() {
   isManualScrolling = true;
 
   // Enter feed mode when scrolling (compact header, hide controls)
-  if (contentFeed.scrollTop > 20) {
+  const scrollPos = currentLayout === 'horizontal' ? contentFeed.scrollLeft : contentFeed.scrollTop;
+  if (scrollPos > 20) {
     enterFeedMode();
-  } else if (contentFeed.scrollTop <= 5 && !isPlaying) {
-    // Exit feed mode when scrolled back to top and not playing
+  } else if (scrollPos <= 5 && !isPlaying) {
+    // Exit feed mode when scrolled back to start and not playing
     exitFeedMode();
   }
 
@@ -465,44 +498,91 @@ function handleManualScroll() {
 }
 
 function updateFeedFades() {
-  const scrollTop = contentFeed.scrollTop;
-  const scrollHeight = contentFeed.scrollHeight;
-  const clientHeight = contentFeed.clientHeight;
-  const scrollBottom = scrollHeight - scrollTop - clientHeight;
+  if (currentLayout === 'horizontal') {
+    // Horizontal layout - use scrollLeft
+    const scrollLeft = contentFeed.scrollLeft;
+    const scrollWidth = contentFeed.scrollWidth;
+    const clientWidth = contentFeed.clientWidth;
+    const scrollRight = scrollWidth - scrollLeft - clientWidth;
 
-  // Show top fade only when scrolled down
-  if (scrollTop > 10) {
-    contentFeed.classList.add('fade-top');
-  } else {
-    contentFeed.classList.remove('fade-top');
-  }
+    // Show left fade only when scrolled right
+    if (scrollLeft > 10) {
+      contentFeed.classList.add('fade-left');
+    } else {
+      contentFeed.classList.remove('fade-left');
+    }
 
-  // Hide bottom fade when scrolled to bottom
-  if (scrollBottom < 10) {
-    contentFeed.classList.add('no-fade-bottom');
+    // Hide right fade when scrolled to end
+    if (scrollRight < 10) {
+      contentFeed.classList.add('no-fade-right');
+    } else {
+      contentFeed.classList.remove('no-fade-right');
+    }
+
+    // Clear vertical fade classes
+    contentFeed.classList.remove('fade-top', 'no-fade-bottom');
   } else {
-    contentFeed.classList.remove('no-fade-bottom');
+    // Vertical layout - use scrollTop
+    const scrollTop = contentFeed.scrollTop;
+    const scrollHeight = contentFeed.scrollHeight;
+    const clientHeight = contentFeed.clientHeight;
+    const scrollBottom = scrollHeight - scrollTop - clientHeight;
+
+    // Show top fade only when scrolled down
+    if (scrollTop > 10) {
+      contentFeed.classList.add('fade-top');
+    } else {
+      contentFeed.classList.remove('fade-top');
+    }
+
+    // Hide bottom fade when scrolled to bottom
+    if (scrollBottom < 10) {
+      contentFeed.classList.add('no-fade-bottom');
+    } else {
+      contentFeed.classList.remove('no-fade-bottom');
+    }
+
+    // Clear horizontal fade classes
+    contentFeed.classList.remove('fade-left', 'no-fade-right');
   }
 }
 
 function updateTimelineIconsFromScroll() {
   const cards = document.querySelectorAll('.content-card');
   const feedRect = contentFeed.getBoundingClientRect();
-  const feedCenter = feedRect.top + feedRect.height / 2;
 
   let closestCard = null;
   let closestDistance = Infinity;
 
-  cards.forEach(card => {
-    const cardRect = card.getBoundingClientRect();
-    const cardCenter = cardRect.top + cardRect.height / 2;
-    const distance = Math.abs(feedCenter - cardCenter);
+  if (currentLayout === 'horizontal') {
+    // Horizontal layout - find card closest to left edge
+    const feedLeft = feedRect.left;
 
-    if (distance < closestDistance) {
-      closestDistance = distance;
-      closestCard = card;
-    }
-  });
+    cards.forEach(card => {
+      const cardRect = card.getBoundingClientRect();
+      const cardLeft = cardRect.left;
+      const distance = Math.abs(cardLeft - feedLeft);
+
+      if (distance < closestDistance) {
+        closestDistance = distance;
+        closestCard = card;
+      }
+    });
+  } else {
+    // Vertical layout - find card closest to vertical center
+    const feedCenter = feedRect.top + feedRect.height / 2;
+
+    cards.forEach(card => {
+      const cardRect = card.getBoundingClientRect();
+      const cardCenter = cardRect.top + cardRect.height / 2;
+      const distance = Math.abs(feedCenter - cardCenter);
+
+      if (distance < closestDistance) {
+        closestDistance = distance;
+        closestCard = card;
+      }
+    });
+  }
 
   if (closestCard) {
     const scrollTimestamp = parseInt(closestCard.dataset.timestamp);
