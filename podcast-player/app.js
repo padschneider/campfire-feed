@@ -190,6 +190,7 @@ let playbackInterval = null;
 let scrollTimeout = null;
 let currentLayout = 'vertical';
 let playbackSpeed = 1;
+let isAutoScrolling = false;
 
 // ============ DOM Elements ============
 const playerContainer = document.querySelector('.player-container');
@@ -426,13 +427,13 @@ function updatePlaybackUI() {
   // Update time display
   currentTimeEl.textContent = formatTime(currentTime);
 
-  // Update content cards
-  updateContentCards();
-
-  // Update timeline icon magnification
+  // Update timeline icon magnification first (smoothest visual)
   updateTimelineIcons();
 
-  // Auto-scroll feed (if not manually scrolling)
+  // Update content cards and scroll together
+  updateContentCards();
+
+  // Auto-scroll feed immediately after highlighting (if not manually scrolling)
   if (!isManualScrolling && isInFeedMode) {
     autoScrollFeed();
   }
@@ -468,7 +469,13 @@ function autoScrollFeed() {
     const offset = Math.abs(cardCenter - feedCenter);
 
     if (offset > 100) {
+      // Mark as auto-scrolling to prevent scroll handler interference
+      isAutoScrolling = true;
       activeCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // Reset after scroll animation completes
+      setTimeout(() => {
+        isAutoScrolling = false;
+      }, 500);
     }
   }
 }
@@ -599,6 +606,12 @@ function handleProgressClick(e) {
 }
 
 function handleManualScroll() {
+  // Skip if this scroll was triggered by auto-scroll during playback
+  if (isAutoScrolling) {
+    updateFeedFades();
+    return;
+  }
+
   isManualScrolling = true;
 
   // Enter feed mode when scrolling (compact header, hide controls)
@@ -611,7 +624,11 @@ function handleManualScroll() {
   }
 
   updateFeedFades();
-  updateTimelineIconsFromScroll();
+
+  // Only update timeline icons from scroll when not playing
+  if (!isPlaying) {
+    updateTimelineIconsFromScroll();
+  }
 
   if (scrollTimeout) clearTimeout(scrollTimeout);
   scrollTimeout = setTimeout(() => {
