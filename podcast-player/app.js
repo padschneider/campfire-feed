@@ -192,6 +192,14 @@ let currentLayout = 'vertical';
 let playbackSpeed = 1;
 let isAutoScrolling = false;
 
+// ============ Dock Magnification Settings ============
+const dockSettings = {
+  maxScale: 2.2,
+  minScale: 1.0,
+  magnifyRadius: 0.08,
+  falloffSharpness: 6
+};
+
 // ============ DOM Elements ============
 const playerContainer = document.querySelector('.player-container');
 const headerSection = document.querySelector('.header-section');
@@ -703,7 +711,8 @@ function applyDockMagnification(focusProgress) {
     const timestamp = parseInt(icon.dataset.timestamp);
     const pos = timestamp / TOTAL_DURATION;
     const distance = Math.abs(focusProgress - pos);
-    iconData.push({ pos, distance });
+    const direction = focusProgress > pos ? -1 : 1;
+    iconData.push({ pos, distance, direction });
 
     if (distance < closestDistance) {
       closestDistance = distance;
@@ -711,33 +720,45 @@ function applyDockMagnification(focusProgress) {
     }
   });
 
-  // macOS Dock-style magnification parameters
-  const maxScale = 2.2;
-  const minScale = 0.8;
-  const magnifyRadius = 0.08; // How far the magnification effect reaches (8% of timeline)
+  const { maxScale, minScale, magnifyRadius, falloffSharpness } = dockSettings;
 
   icons.forEach((icon, index) => {
-    const { distance } = iconData[index];
+    const { distance, direction } = iconData[index];
     const isClosest = index === closestIndex;
 
-    let scale, opacity;
+    // True Gaussian: e^(-k*x²) - sharp falloff like real macOS Dock
+    const normalizedDistance = distance / magnifyRadius;
+    const magnifyFactor = Math.exp(-falloffSharpness * normalizedDistance * normalizedDistance);
 
-    if (distance < magnifyRadius) {
-      // Gaussian-like falloff for smooth dock effect
-      const normalizedDistance = distance / magnifyRadius;
-      const magnifyFactor = Math.cos(normalizedDistance * Math.PI / 2);
+    let scale, opacity, translateX;
 
+    // Only apply effect if factor is significant (>1% contribution)
+    if (magnifyFactor > 0.01) {
       scale = minScale + (maxScale - minScale) * magnifyFactor;
-      // Closest icon gets full white, others fade based on distance
-      opacity = isClosest ? 1 : 0.4 + (0.5 * magnifyFactor);
+      // Push neighboring icons outward proportionally to their scale increase
+      const pushAmount = (scale - minScale) * 5;
+      translateX = direction * pushAmount * (1 - magnifyFactor);
+      opacity = isClosest ? 1 : 0.3 + (0.6 * magnifyFactor);
     } else {
       scale = minScale;
-      opacity = 0.35;
+      translateX = 0;
+      opacity = 0.3;
     }
 
-    icon.style.transform = `scale(${scale})`;
+    icon.style.transform = `translateX(${translateX}px) scale(${scale})`;
     icon.style.opacity = opacity;
   });
+}
+
+function updateDockSetting(setting, value) {
+  dockSettings[setting] = parseFloat(value);
+  // Update the display value
+  const valueDisplay = document.getElementById(`${setting}-value`);
+  if (valueDisplay) {
+    valueDisplay.textContent = parseFloat(value).toFixed(2);
+  }
+  // Re-apply magnification with new settings
+  updateTimelineIconsFromScroll();
 }
 
 function handleFeedTap(e) {

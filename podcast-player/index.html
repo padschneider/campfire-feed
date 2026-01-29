@@ -29,6 +29,35 @@
     </div>
   </div>
 
+  <!-- Dock Magnification Settings -->
+  <div class="dock-settings">
+    <span class="dock-settings-label">Dock Effect</span>
+    <div class="dock-setting">
+      <label>Max Scale</label>
+      <input type="range" min="1.2" max="3" step="0.1" value="2.2"
+             oninput="updateDockSetting('maxScale', this.value)">
+      <span id="maxScale-value">2.20</span>
+    </div>
+    <div class="dock-setting">
+      <label>Min Scale</label>
+      <input type="range" min="0.4" max="1" step="0.05" value="1.0"
+             oninput="updateDockSetting('minScale', this.value)">
+      <span id="minScale-value">1.00</span>
+    </div>
+    <div class="dock-setting">
+      <label>Radius</label>
+      <input type="range" min="0.02" max="0.2" step="0.01" value="0.08"
+             oninput="updateDockSetting('magnifyRadius', this.value)">
+      <span id="magnifyRadius-value">0.08</span>
+    </div>
+    <div class="dock-setting">
+      <label>Sharpness</label>
+      <input type="range" min="1" max="10" step="0.5" value="6"
+             oninput="updateDockSetting('falloffSharpness', this.value)">
+      <span id="falloffSharpness-value">6.00</span>
+    </div>
+  </div>
+
   <div class="iphone-frame">
     <!-- Status Bar -->
     <div class="status-bar">
